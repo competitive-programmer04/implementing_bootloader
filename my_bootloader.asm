@@ -84,15 +84,13 @@ stage2_start:
 
   jmp $
 
-  %include "disk_reader.asm"
-  %include "print_hex.asm"
-  %include "print_string.asm"
+%include "disk_reader.asm"
+%include "print_hex.asm"
+%include "print_string.asm"
 
-  
-  ASK_USER:
-    db "Type p for protected mode and g for game mode", 0
+ASK_USER:
+  db "Type p for protected mode and g for game mode", 0
    
-
 MY_PROT_MODE:
    mov bx, NEWLINE_MSG
    call print_string
@@ -102,12 +100,14 @@ MY_PROT_MODE:
 
    call switch_to_pm
 
-   %include "gdt.asm"
-   %include "print_string_pm.asm"
-   %include "switch_to_pm.asm"
+%include "gdt.asm"
+%include "print_string_pm.asm"
+%include "switch_to_pm.asm"
 
-   MY_MSG:
-      db "Jumping from real mode to protected mode", 0
+MY_MSG:
+  db "Jumping from real mode to protected mode", 0
+
+[bits 16]
 
 MY_GAME_MODE:
   call my_game
@@ -146,13 +146,13 @@ MY_GAME_MODE:
     je hang
     jmp graphics_text_loop
   
-  hang:
-    jmp $
+hang:
+  jmp $
 
-  END_GAME_MSG:
-    db "Game Over Want to play again [y/n]: ", 0
+END_GAME_MSG:
+  db "Game Over Want to play again [y/n]: ", 0
   
-  %include "my_bootloader_game.asm"
+%include "my_bootloader_game.asm"
 
 NEWLINE_MSG:
     db 0x0D, 0x0A, 0
