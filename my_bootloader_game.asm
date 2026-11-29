@@ -10,7 +10,6 @@ my_game:
   BGCOLOR equ 0x0001
   APPLECOLOR equ 0x0004
   SNAKECOLOR equ 0x0002
-  TIMER equ  0x0046
   MAX_SNAKE_LEN equ 100
   ; 1 body part of snake is a 4x4 grid block
   ; number of columns = 320/4 = 80
@@ -54,17 +53,17 @@ my_game_loop:
   ;clear the game screen
   call clear_game_screen
 
-  ;drawing apple on the screen
-  call draw_apple
-
   ;draw the snake
   call draw_snake
 
-  ;listen for user input
-  call listen_user_inp
-
   ; check for snake eat apple or not
   call check_snake_eat_apple_or_not
+
+  ; drawing the apple on screen
+  call draw_apple
+
+  ; listening for user input
+  call listen_user_inp
 
   ; pausing the cpu for some time
   mov cx, 0x0002
@@ -193,6 +192,8 @@ done_user_inp:
   ret
 
 check_snake_eat_apple_or_not:
+  mov al, [SNAKE_XPOS_ARR]
+  mov ah, [SNAKE_YPOS_ARR]
   cmp al, [APPLE_XPOS]
   jne .snake_not_eat_apple
   cmp ah, [APPLE_YPOS]
@@ -205,6 +206,30 @@ check_snake_eat_apple_or_not:
 
 .snake_eat_apple:
   ; do something
+  call get_apple_at_random_pos
+  ;add [CURR_SNAKE_LEN], 0x0001
+  ret
+
+get_apple_at_random_pos:
+  mov ax, 0x0040
+  mov es, ax
+  mov ax, word [es:0x006C]
+  ; generating the random position in x
+  xor dx, dx
+  mov bx, 0x004D ; bx = 78
+  div bx ; it will divide dx:ax with bx
+         ; Quotient will be stored in ax
+         ; remainder will be stored in dx
+  add dx, 0x0001
+  mov [APPLE_XPOS], dl
+  ; generating random position in y
+  mov ax, word [es:0x006C]
+  ror ax, 5 ; rotating the leat significant 5 bits of ax to scramble it
+  xor dx,dx
+  mov bx, 0x0030 ; bx = 48
+  div bx
+  add dx, 0x0001
+  mov [APPLE_YPOS], dl
   ret
 
 update_snake_position:
