@@ -33,6 +33,10 @@ my_game:
     db 0x19
   CURR_SNAKE_LEN:
     dw 0x01
+  DIR_X:
+    db 0x00
+  DIR_Y:
+    db 0x00
 
 my_game_start:
   ; switching to mode 0x13 => 320x200 vga graphics mode
@@ -47,10 +51,13 @@ my_game_start:
   jmp my_game_loop
 
 my_game_loop:
-  ;first clear the game screen
+  ;clear the game screen
   call clear_game_screen
 
-  ;second draw the snake here we also check for collisions and win condition
+  ;drawing apple on the screen
+  call draw_apple
+
+  ;draw the snake
   call draw_snake
 
   ;listen for user input
@@ -60,7 +67,7 @@ my_game_loop:
   call check_snake_eat_apple_or_not
 
   ; pausing the cpu for some time
-  mov cx, 0x0003
+  mov cx, 0x0002
   mov dx, 0x0000
   mov ah, 0x86
   int 0x15  ; it will pause the cpu for cx:dx time in microseconds
@@ -80,6 +87,29 @@ clear_game_screen:
   mov ax, 0x0001
   cld
   rep stosw
+  ret
+
+draw_apple:
+  mov ax, 0xA000
+  mov es, ax
+  xor di, di
+  movzx cx, byte [APPLE_XPOS]
+  shl cx, 2
+  movzx ax, byte [APPLE_YPOS]
+  shl ax, 2
+  imul ax, 0x0140
+  add ax, cx
+  mov di, ax
+  mov al, APPLECOLOR
+  mov ah, APPLECOLOR
+  mov cx, 0x0004
+  draw_my_apple:
+    mov [es:di], ax
+    mov [es:di+2], ax
+    add di, 0x0140
+    sub cx, 0x0001
+    cmp cx, 0x0000
+    jg draw_my_apple
   ret
 
 draw_snake:
@@ -116,6 +146,50 @@ my_snake_loop_done:
 
 listen_user_inp:
   ; do something
+  ; Performing Non-Blocking I/O
+  mov ah, 0x01
+  int 0x16
+  jz done_user_inp ; if zero flag = 1 user does not press a key 
+                   ; else if zero flag = 0 user press a key
+  ; Reading the key
+  mov ah, 0x00
+  int 0x16
+  ; ARROW Keys does not have any ascii value
+  cmp ah, 0x48 ; ARROW UP
+  je ARROW_UP
+  cmp ah, 0x50 ; ARROW DOWN
+  je ARROW_DOWN
+  cmp ah, 0x4D ; ARROW RIGHT
+  je ARROW_RIGHT
+  cmp ah, 0x4B ; ARROW LEFT
+  je ARROW_LEFT
+  jmp done_user_inp
+
+ARROW_UP:
+  mov byte [DIR_X], 0
+  mov byte [DIR_Y], -1
+  call update_snake_position
+  jmp done_user_inp
+
+ARROW_DOWN:
+  mov byte [DIR_X], 0
+  mov byte [DIR_Y], 1
+  call update_snake_position
+  jmp done_user_inp
+
+ARROW_RIGHT:
+  mov byte [DIR_X], 1
+  mov byte [DIR_Y], 0
+  call update_snake_position
+  jmp done_user_inp
+
+ARROW_LEFT:
+  mov byte [DIR_X], -1
+  mov byte [DIR_Y], 0
+  call update_snake_position
+  jmp done_user_inp
+
+done_user_inp:
   ret
 
 check_snake_eat_apple_or_not:
@@ -131,6 +205,13 @@ check_snake_eat_apple_or_not:
 
 .snake_eat_apple:
   ; do something
+  ret
+
+update_snake_position:
+  mov al, [DIR_X]
+  add [SNAKE_XPOS_ARR], al
+  mov al, [DIR_Y]
+  add [SNAKE_YPOS_ARR], al
   ret
 
 end_game:
