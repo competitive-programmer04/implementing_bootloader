@@ -7,9 +7,9 @@ my_game:
 
   ; CONSTANTS
   VIDEOGRAMEM equ 0xA000
-  BGCOLOR equ 0x0001
-  APPLECOLOR equ 0x0004
-  SNAKECOLOR equ 0x0002
+  BGCOLOR equ 0x01
+  APPLECOLOR equ 0x04
+  SNAKECOLOR equ 0x02
   MAX_SNAKE_LEN equ 100
   ; 1 body part of snake is a 4x4 grid block
   ; number of columns = 320/4 = 80
@@ -36,6 +36,10 @@ my_game:
     db 0x00
   DIR_Y:
     db 0x00
+  PREV_X_TAIL:
+    db 0x00
+  PREV_Y_TAIL:
+    db 0x00
 
 my_game_start:
   ; switching to mode 0x13 => 320x200 vga graphics mode
@@ -50,20 +54,23 @@ my_game_start:
   jmp my_game_loop
 
 my_game_loop:
-  ;clear the game screen
-  call clear_game_screen
+  ;listening for user input
+  call listen_user_inp
 
-  ;draw the snake
-  call draw_snake
+  ;updating the snake position
+  call update_snake_position
 
-  ; check for snake eat apple or not
+  ;checking whether snake eat the apple or not
   call check_snake_eat_apple_or_not
 
-  ; drawing the apple on screen
-  call draw_apple
+  ;clear the screen
+  call clear_game_screen
 
-  ; listening for user input
-  call listen_user_inp
+  ;drwing the snake
+  call draw_snake
+
+  ;drawing the apple
+  call draw_apple
 
   ; pausing the cpu for some time
   mov cx, 0x0002
@@ -74,8 +81,103 @@ my_game_loop:
   ; repeat the whole process until you wins or loose
   jmp my_game_loop
 
+listen_user_inp:
+  ; Performing Non-Blocking I/O
+  mov ah, 0x01
+  int 0x16
+  jz done_user_inp ; if zero flag = 1 user does not press a key 
+                   ; else if zero flag = 0 user press a key
+  ; Reading the key
+  mov ah, 0x00
+  int 0x16
+  ; ARROW Keys does not have any ascii value
+  cmp ah, 0x48 ; ARROW UP
+  je ARROW_UP
+  cmp ah, 0x50 ; ARROW DOWN
+  je ARROW_DOWN
+  cmp ah, 0x4D ; ARROW RIGHT
+  je ARROW_RIGHT
+  cmp ah, 0x4B ; ARROW LEFT
+  je ARROW_LEFT
+  jmp done_user_inp
+
+ARROW_UP:
+  mov byte [DIR_X], 0
+  mov byte [DIR_Y], -1
+  jmp done_user_inp
+
+ARROW_DOWN:
+  mov byte [DIR_X], 0
+  mov byte [DIR_Y], 1
+  jmp done_user_inp
+
+ARROW_RIGHT:
+  mov byte [DIR_X], 1
+  mov byte [DIR_Y], 0
+  jmp done_user_inp
+
+ARROW_LEFT:
+  mov byte [DIR_X], -1
+  mov byte [DIR_Y], 0
+  jmp done_user_inp
+
+done_user_inp:
+  ret
+
+update_snake_position:
+  ; storing the tail's previous position
+  mov bx, [CURR_SNAKE_LEN]
+  sub bx, 0x0001
+  mov al, [SNAKE_XPOS_ARR + bx]
+  mov [PREV_X_TAIL], al
+  mov al, [SNAKE_YPOS_ARR + bx]
+  mov [PREV_Y_TAIL], al
+  ; moving the snake by shifting it's body parts
+  mov bx, [CURR_SNAKE_LEN]
+  sub bx, 0x0001
+  my_update_snake_position_loop:
+    cmp bx, 0x0000
+    jle update_head
+    mov al, [SNAKE_XPOS_ARR + bx - 1]
+    mov [SNAKE_XPOS_ARR + bx], al
+    mov al, [SNAKE_YPOS_ARR + bx - 1]
+    mov [SNAKE_YPOS_ARR + bx], al
+    sub bx, 0x0001
+    jmp my_update_snake_position_loop
+
+  update_head:
+    mov al, [DIR_X]
+    add [SNAKE_XPOS_ARR], al
+    mov al, [DIR_Y]
+    add [SNAKE_YPOS_ARR], al
+
+  jmp check_collision
+
+check_snake_eat_apple_or_not:
+  mov al, [SNAKE_XPOS_ARR]
+  mov ah, [SNAKE_YPOS_ARR]
+  cmp al, [APPLE_XPOS]
+  jne done_check_snake_eat_apple_or_not
+  cmp ah, [APPLE_YPOS]
+  je .snake_eat_apple
+  jmp done_check_snake_eat_apple_or_not
+
+.snake_eat_apple:
+  call get_apple_at_random_pos
+  mov bx, [CURR_SNAKE_LEN]
+  mov al, [PREV_X_TAIL]
+  mov [SNAKE_XPOS_ARR + bx], al
+  mov al, [PREV_Y_TAIL]
+  mov [SNAKE_YPOS_ARR + bx], al
+  add bx, 0x0001
+  mov [CURR_SNAKE_LEN], bx
+  call check_win_condition
+  jmp done_check_snake_eat_apple_or_not
+
+done_check_snake_eat_apple_or_not:
+  ret
+
 clear_game_screen:
-  ; do something
   mov ax, 0xA000
   mov es, ax
   xor di, di
@@ -83,36 +185,13 @@ clear_game_screen:
   mov ax, 0x0140
   mul dx
   mov cx, ax
-  mov ax, 0x0001
+  mov al, BGCOLOR
+  mov ah, BGCOLOR
   cld
   rep stosw
   ret
 
-draw_apple:
-  mov ax, 0xA000
-  mov es, ax
-  xor di, di
-  movzx cx, byte [APPLE_XPOS]
-  shl cx, 2
-  movzx ax, byte [APPLE_YPOS]
-  shl ax, 2
-  imul ax, 0x0140
-  add ax, cx
-  mov di, ax
-  mov al, APPLECOLOR
-  mov ah, APPLECOLOR
-  mov cx, 0x0004
-  draw_my_apple:
-    mov [es:di], ax
-    mov [es:di+2], ax
-    add di, 0x0140
-    sub cx, 0x0001
-    cmp cx, 0x0000
-    jg draw_my_apple
-  ret
-
 draw_snake:
-  ; do something
   mov ax, 0xA000
   mov es, ax
   xor di, di
@@ -143,71 +222,27 @@ draw_snake:
 my_snake_loop_done:
   ret
 
-listen_user_inp:
-  ; do something
-  ; Performing Non-Blocking I/O
-  mov ah, 0x01
-  int 0x16
-  jz done_user_inp ; if zero flag = 1 user does not press a key 
-                   ; else if zero flag = 0 user press a key
-  ; Reading the key
-  mov ah, 0x00
-  int 0x16
-  ; ARROW Keys does not have any ascii value
-  cmp ah, 0x48 ; ARROW UP
-  je ARROW_UP
-  cmp ah, 0x50 ; ARROW DOWN
-  je ARROW_DOWN
-  cmp ah, 0x4D ; ARROW RIGHT
-  je ARROW_RIGHT
-  cmp ah, 0x4B ; ARROW LEFT
-  je ARROW_LEFT
-  jmp done_user_inp
-
-ARROW_UP:
-  mov byte [DIR_X], 0
-  mov byte [DIR_Y], -1
-  call update_snake_position
-  jmp done_user_inp
-
-ARROW_DOWN:
-  mov byte [DIR_X], 0
-  mov byte [DIR_Y], 1
-  call update_snake_position
-  jmp done_user_inp
-
-ARROW_RIGHT:
-  mov byte [DIR_X], 1
-  mov byte [DIR_Y], 0
-  call update_snake_position
-  jmp done_user_inp
-
-ARROW_LEFT:
-  mov byte [DIR_X], -1
-  mov byte [DIR_Y], 0
-  call update_snake_position
-  jmp done_user_inp
-
-done_user_inp:
-  ret
-
-check_snake_eat_apple_or_not:
-  mov al, [SNAKE_XPOS_ARR]
-  mov ah, [SNAKE_YPOS_ARR]
-  cmp al, [APPLE_XPOS]
-  jne .snake_not_eat_apple
-  cmp ah, [APPLE_YPOS]
-  je .snake_eat_apple
-  jmp .snake_not_eat_apple
-
-.snake_not_eat_apple:
-  ; do something
-  ret
-
-.snake_eat_apple:
-  ; do something
-  call get_apple_at_random_pos
-  ;add [CURR_SNAKE_LEN], 0x0001
+draw_apple:
+  mov ax, 0xA000
+  mov es, ax
+  xor di, di
+  movzx cx, byte [APPLE_XPOS]
+  shl cx, 2
+  movzx ax, byte [APPLE_YPOS]
+  shl ax, 2
+  imul ax, 0x0140
+  add ax, cx
+  mov di, ax
+  mov al, APPLECOLOR
+  mov ah, APPLECOLOR
+  mov cx, 0x0004
+  draw_my_apple:
+    mov [es:di], ax
+    mov [es:di+2], ax
+    add di, 0x0140
+    sub cx, 0x0001
+    cmp cx, 0x0000
+    jg draw_my_apple
   ret
 
 get_apple_at_random_pos:
@@ -232,11 +267,12 @@ get_apple_at_random_pos:
   mov [APPLE_YPOS], dl
   ret
 
-update_snake_position:
-  mov al, [DIR_X]
-  add [SNAKE_XPOS_ARR], al
-  mov al, [DIR_Y]
-  add [SNAKE_YPOS_ARR], al
+check_collision:
+  ; do something
+  ret
+
+check_win_condition:
+  ; do something
   ret
 
 end_game:
