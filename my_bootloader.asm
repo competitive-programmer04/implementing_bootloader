@@ -111,9 +111,9 @@ MY_MSG:
 
 MY_GAME_MODE:
   call my_game
+  jmp END_MY_GAME
 
 END_MY_GAME:
-  mov bx, END_GAME_MSG
   mov ax, 0xB800 ; 80x25 vga text array starts at 0xB800:0x0000 = 0xB8000
   mov es, ax
   xor di, di ; first cell
@@ -126,14 +126,37 @@ END_MY_GAME:
             ; will from cx = something -> 0
   xor di, di
   mov ah, 0x0F
-  print_my_string:
-    mov al, [bx]
-    cmp al, 0x00
-    je graphics_text_loop
-    mov [es:di], ax
-    add di, 0x2
-    add bx, 0x1
-    jmp print_my_string
+  jmp printing_game_score_msg 
+
+  printing_game_score_msg:
+    mov bx, GAME_SCORE_MSG
+    print_my_game_score_msg:
+      mov al, [bx]
+      cmp al, 0x00
+      je print_game_score
+      mov [es:di], ax
+      add di, 0x0002
+      add bx, 0x0001
+      jmp print_my_game_score_msg
+    print_game_score:
+      mov al, [MY_GAME_SCORE]
+      add al, 48
+      mov [es:di], ax
+      xor di, di
+      add di, 80 ; moving to the next line
+      imul di, 2
+      jmp print_normal_msg
+
+  print_normal_msg:
+    mov bx, END_GAME_MSG
+    print_my_string:
+      mov al, [bx]
+      cmp al, 0x00
+      je graphics_text_loop
+      mov [es:di], ax
+      add di, 0x0002
+      add bx, 0x0001
+      jmp print_my_string
 
   graphics_text_loop:
     mov ax, 0x0000 
@@ -147,12 +170,18 @@ END_MY_GAME:
     cmp al, 0x4E ; N
     je hang
     jmp graphics_text_loop
-  
+
 hang:
   jmp $
 
 END_GAME_MSG:
   db "Game Over Want to play again [y/n]: ", 0
+
+GAME_SCORE_MSG:
+  db "Your Game Score is: ", 0
+
+MY_GAME_SCORE:
+  db 0x00
   
 %include "my_bootloader_game.asm"
 

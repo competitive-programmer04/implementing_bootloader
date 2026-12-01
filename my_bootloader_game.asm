@@ -3,6 +3,7 @@
 [bits 16]
 
 my_game:
+  call reset_game_variables
   jmp my_game_start
 
   ; CONSTANTS
@@ -17,7 +18,7 @@ my_game:
   MAX_WIDTH equ 80
   MAX_HEIGHT equ 50
 
-  ; DATA ARRAYS & VARIABLES
+ ; DATA ARRAYS & VARIABLES
   SNAKE_XPOS_ARR:
     times MAX_SNAKE_LEN db 0x00
   SNAKE_YPOS_ARR:
@@ -31,7 +32,7 @@ my_game:
   APPLE_YPOS:
     db 25
   CURR_SNAKE_LEN:
-    dw 0x01
+    dw 0x0001
   DIR_X:
     db 0x00
   DIR_Y:
@@ -40,7 +41,20 @@ my_game:
     db 0x00
   PREV_Y_TAIL:
     db 0x00
+  ret
 
+reset_game_variables:
+  mov byte [INI_SNAKE_XPOS], 78
+  mov byte [INI_SNAKE_YPOS], 25
+  mov byte [APPLE_XPOS], 39
+  mov byte [APPLE_YPOS], 25
+  mov word [CURR_SNAKE_LEN], 0x0001
+  mov byte [DIR_X], 0x00
+  mov byte [DIR_Y], 0x00
+  mov byte [PREV_X_TAIL], 0x00
+  mov byte [PREV_Y_TAIL], 0x00
+  ret
+  
 my_game_start:
   ; switching to mode 0x13 => 320x200 vga graphics mode
   mov ax, 0x0013 ; ah = 0x00(video mode), al = 0x13(320x200 vga graphics mode)
@@ -321,7 +335,9 @@ done_check_win_condition:
   ret
 
 end_game:
+  mov bx, [CURR_SNAKE_LEN]
+  sub bx, 0x0001
+  mov [MY_GAME_SCORE], bl
   mov ax, 0x0003 ; jumping back to 80x25 vga text mode
   int 0x10
-  popa
   jmp END_MY_GAME
