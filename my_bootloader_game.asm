@@ -10,12 +10,12 @@ my_game:
   BGCOLOR equ 0x01
   APPLECOLOR equ 0x04
   SNAKECOLOR equ 0x02
-  MAX_SNAKE_LEN equ 100
+  MAX_SNAKE_LEN equ 50
   ; 1 body part of snake is a 4x4 grid block
   ; number of columns = 320/4 = 80
   ; number of rows = 200/4 = 50
-  MAX_WIDTH equ 0x50
-  MAX_HEIGHT equ 0x32
+  MAX_WIDTH equ 80
+  MAX_HEIGHT equ 50
 
   ; DATA ARRAYS & VARIABLES
   SNAKE_XPOS_ARR:
@@ -23,13 +23,13 @@ my_game:
   SNAKE_YPOS_ARR:
     times MAX_SNAKE_LEN db 0x00
   INI_SNAKE_XPOS:
-    db 0x4D
+    db 78
   INI_SNAKE_YPOS:
-    db 0x19
+    db 25
   APPLE_XPOS:
-    db 0x27
+    db 39
   APPLE_YPOS:
-    db 0x19
+    db 25
   CURR_SNAKE_LEN:
     dw 0x01
   DIR_X:
@@ -268,14 +268,60 @@ get_apple_at_random_pos:
   ret
 
 check_collision:
-  ; do something
+  ;checking the collision of head with the walls
+  mov al, [SNAKE_XPOS_ARR]
+  mov ah, [SNAKE_YPOS_ARR]
+  cmp al, MAX_WIDTH
+  je end_game
+  cmp ah, MAX_HEIGHT
+  je end_game
+  cmp al, 0x00
+  je end_game
+  cmp ah, 0x00
+  je end_game
+  ;checking the collision of tail with the walls
+  mov bx, [CURR_SNAKE_LEN]
+  sub bx, 0x0001
+  mov al, [SNAKE_XPOS_ARR + bx]
+  mov ah, [SNAKE_YPOS_ARR + bx]
+  cmp al, MAX_WIDTH
+  je end_game
+  cmp ah, MAX_HEIGHT
+  je end_game
+  cmp al, 0x00
+  je end_game
+  cmp ah, 0x00
+  je end_game
+  ; checking the collison of head with other body parts
+  mov al, [SNAKE_XPOS_ARR]
+  mov ah, [SNAKE_YPOS_ARR]
+  mov bx, [CURR_SNAKE_LEN]
+  sub bx, 0x0001
+  CHECK_HEAD_COLLISION:
+    cmp bx, 0x0000
+    jle done_check_collision
+    cmp al, [SNAKE_XPOS_ARR + bx]
+    jne next_iteration
+    cmp ah, [SNAKE_YPOS_ARR + bx]
+    je end_game
+    next_iteration:
+      sub bx, 0x0001
+      jmp CHECK_HEAD_COLLISION
+
+done_check_collision:
   ret
 
 check_win_condition:
-  ; do something
+  mov bx, [CURR_SNAKE_LEN]
+  cmp bx, MAX_SNAKE_LEN
+  je end_game
+  jmp done_check_win_condition
+
+done_check_win_condition:
   ret
 
 end_game:
   mov ax, 0x0003 ; jumping back to 80x25 vga text mode
   int 0x10
-  ret
+  popa
+  jmp END_MY_GAME
