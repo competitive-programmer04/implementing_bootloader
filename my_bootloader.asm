@@ -111,6 +111,8 @@ MY_MSG:
 
 MY_GAME_MODE:
   call my_game
+
+END_MY_GAME:
   mov bx, END_GAME_MSG
   mov ax, 0xB800 ; 80x25 vga text array starts at 0xB800:0x0000 = 0xB8000
   mov es, ax
