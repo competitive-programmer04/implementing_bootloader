@@ -286,26 +286,18 @@ check_collision:
   mov al, [SNAKE_XPOS_ARR]
   mov ah, [SNAKE_YPOS_ARR]
   cmp al, MAX_WIDTH
-  je end_game
+  jae end_game ; warpping for 0 also
   cmp ah, MAX_HEIGHT
-  je end_game
-  cmp al, 0x00
-  je end_game
-  cmp ah, 0x00
-  je end_game
+  jae end_game ; similarly wrapping for 0 in y
   ;checking the collision of tail with the walls
   mov bx, [CURR_SNAKE_LEN]
   sub bx, 0x0001
   mov al, [SNAKE_XPOS_ARR + bx]
   mov ah, [SNAKE_YPOS_ARR + bx]
   cmp al, MAX_WIDTH
-  je end_game
+  jae end_game
   cmp ah, MAX_HEIGHT
-  je end_game
-  cmp al, 0x00
-  je end_game
-  cmp ah, 0x00
-  je end_game
+  jae end_game
   ; checking the collison of head with other body parts
   mov al, [SNAKE_XPOS_ARR]
   mov ah, [SNAKE_YPOS_ARR]
